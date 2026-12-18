@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ayesha &amp; Hamza · Wedding invitation</title><meta name="claude:search" content="A sample digital wedding invitation: a maroon and gold arch cover with a wax seal that opens to the families, a countdown, Mehndi, Barat and Walima cards with directions and add-to-calendar, and a WhatsApp RSVP button. A Pakistani shaadi e-invite or wedding website."><meta property="og:title" content="Ayesha &amp; Hamza · Wedding invitation"><meta property="og:description" content="You are invited · Thursday, 14 January 2027. Tap to open the invitation."><meta name="description" content="You are invited · Thursday, 14 January 2027. Tap to open the invitation."><meta name="robots" content="noindex"><meta name="theme-color" content="#5c0a17"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=Great+Vibes&family=Noto+Nastaliq+Urdu:wght@400;600&display=swap"><style>html,body{margin:0;height:100%;background:#5c0a17}</style></head><body><div id="app"></div><script>/* Dawatnama invite engine. mount(el, cfg, opts) draws one invitation into el
+   (an element or a shadow root). Every text value from cfg is escaped. */
+var Dawatnama = (function () {
+  var THEMES = {
+    shahi: { name: 'Shahi maroon', bg: '#5c0a17', bg2: '#3f0610', ink: '#f8ead0', soft: '#e7cfa6', gold: '#d9a93b', card: '#6d1322', btn: '#d9a93b', btnInk: '#3f0610' },
+    mehndi: { name: 'Mehndi green', bg: '#0f3d2e', bg2: '#082a1f', ink: '#fbf3dc', soft: '#cfe3c8', gold: '#f2a516', card: '#145040', btn: '#f2a516', btnInk: '#082a1f' },
+    noor: { name: 'Noor white', bg: '#ffffff', bg2: '#eef6f6', ink: '#16303a', soft: '#4a6670', gold: '#b0703f', card: '#f4fafa', btn: '#0e6e73', btnInk: '#ffffff' }
+  };
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function parts(d, t) {
+    var a = String(d || '').split('-').map(Number), b = String(t || '19:00').split(':').map(Number);
+    return { y: a[0], m: a[1], d: a[2], h: b[0] || 0, mi: b[1] || 0 };
+  }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function niceDate(d) {
+    var p = parts(d); if (!p.y) return '';
+    return new Date(p.y, p.m - 1, p.d).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  }
+  function niceTime(t) {
+    if (!t) return '';
+    var p = parts('2000-01-01', t), h = p.h % 12 || 12;
+    return h + ':' + pad(p.mi) + (p.h < 12 ? ' am' : ' pm');
+  }
+  function stamp(p, addH) {
+    var x = new Date(Date.UTC(p.y, p.m - 1, p.d, p.h + (addH || 0), p.mi));
+    return x.getUTCFullYear() + pad(x.getUTCMonth() + 1) + pad(x.getUTCDate()) + 'T' + pad(x.getUTCHours()) + pad(x.getUTCMinutes()) + '00';
+  }
+  function calLink(cfg, ev) {
+    var p = parts(ev.date, ev.time);
+    var title = (ev.name || 'Wedding') + ' · ' + (cfg.bride || '') + ' & ' + (cfg.groom || '');
+    var loc = [ev.venue, ev.address].filter(Boolean).join(', ');
+    return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(title) +
+      '&dates=' + stamp(p) + '/' + stamp(p, 3) + '&ctz=' + encodeURIComponent(cfg.tz || 'Asia/Karachi') +
+      '&location=' + encodeURIComponent(loc);
+  }
+  function mapLink(ev) {
+    if (ev.map && /^https:\/\//i.test(ev.map)) return ev.map;
+    var q = [ev.venue, ev.address].filter(Boolean).join(', ');
+    return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q);
+  }
+  function digits(s) {
+    var d = String(s || '').replace(/\D/g, '');
+    if (d.indexOf('0') === 0) d = '92' + d.slice(1);
+    return d;
+  }
+  function eventUTC(cfg, ev) {
+    var p = parts(ev.date, ev.time), off = cfg.utcOffset == null ? 5 : Number(cfg.utcOffset);
+    return Date.UTC(p.y, p.m - 1, p.d, p.h, p.mi) - off * 3600000;
+  }
+  function guestFromHash(h) {
+    var s = String(h || '').replace(/^#/, '');
+    try { s = decodeURIComponent(s); } catch (e) {}
+    return s.replace(/[-_+]+/g, ' ').trim().slice(0, 60);
+  }
+
+  function css(t) {
+    return [
+      ':host,.dn{--bg:' + t.bg + ';--bg2:' + t.bg2 + ';--ink:' + t.ink + ';--soft:' + t.soft + ';--gold:' + t.gold + ';--card:' + t.card + ';--btn:' + t.btn + ';--btnInk:' + t.btnInk + '}',
+      '.dn{position:relative;min-height:100%;background:var(--bg);color:var(--ink);font:17px/1.6 "Cormorant Garamond",Georgia,serif;overflow:hidden;color-scheme:light}',
+      '.dn *{box-sizing:border-box;min-width:0}',
+      '.dn .jaali{position:absolute;inset:0;pointer-events:none;opacity:.16;background-image:radial-gradient(circle at 50% 50%,transparent 9px,var(--gold) 10px,transparent 11px),radial-gradient(circle at 0 0,transparent 9px,var(--gold) 10px,transparent 11px);background-size:28px 28px;background-position:0 0,14px 14px}',
+      '.dn .cover{position:relative;min-height:100vh;min-height:100svh;display:grid;place-items:center;padding:24px 16px;text-align:center;z-index:2}',
+      '.dn.inline .cover{min-height:640px}',
+      '.dn .arch{position:relative;width:min(400px,92vw);padding:64px 24px 40px;border:2px solid var(--gold);border-radius:200px 200px 18px 18px;background:linear-gradient(180deg,var(--bg2),var(--bg));box-shadow:0 0 0 8px var(--bg),0 0 0 9px var(--gold),0 30px 60px rgba(0,0,0,.35)}',
+      '.dn .arch:before{content:"";position:absolute;inset:14px;border:1px solid var(--gold);border-radius:186px 186px 10px 10px;opacity:.55;pointer-events:none}',
+      '.dn .ur{font-family:"Noto Nastaliq Urdu","Jameel Noori Nastaleeq",serif;direction:rtl;line-height:2.2}',
+      '.dn .bism{font-size:20px;color:var(--gold);margin:0 0 6px}',
+      '.dn .dear{font-size:18px;color:var(--soft);margin:0 0 4px;font-style:italic}',
+      '.dn .names{font-family:"Great Vibes","Cormorant Garamond",cursive;font-weight:400;font-size:clamp(46px,13vw,64px);line-height:1.05;margin:8px 0;color:var(--ink)}',
+      '.dn .names i{display:block;font-family:"Cormorant Garamond",serif;font-size:22px;font-style:italic;color:var(--gold);margin:2px 0}',
+      '.dn .urnames{font-size:22px;color:var(--soft);margin:0}',
+      '.dn .seal{width:92px;height:92px;margin:22px auto 10px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,#e0b65a,#a8761f 70%);color:#3b2406;font:600 26px/1 "Cormorant Garamond",serif;box-shadow:0 6px 16px rgba(0,0,0,.35),inset 0 0 0 4px rgba(255,255,255,.18)}',
+      '.dn button,.dn a.btn{font:600 16px/1 "Cormorant Garamond",serif;letter-spacing:.02em;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 20px;border-radius:999px;border:1.5px solid var(--gold);background:var(--btn);color:var(--btnInk);text-decoration:none;cursor:pointer}',
+      '.dn a.btn.ghost{background:transparent;color:var(--ink)}',
+      '.dn button:focus-visible,.dn a:focus-visible{outline:3px solid var(--gold);outline-offset:3px}',
+      '.dn .tap{font-size:15px;color:var(--soft);margin:6px 0 0}',
+      '.dn .body{position:relative;z-index:1;display:none;padding:40px 16px 24px}',
+      '.dn.open .cover{display:none}.dn.open .body{display:block}',
+      '.dn.open .body{animation:dnUp .9s ease both}',
+      '@keyframes dnUp{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}',
+      '@media (prefers-reduced-motion:reduce){.dn.open .body{animation:none}}',
+      '.dn .wrap{max-width:560px;margin:0 auto;text-align:center}',
+      '.dn .hosts{font-size:18px;color:var(--soft);margin:0}',
+      '.dn .hosts b{color:var(--ink);font-weight:600}',
+      '.dn .rule{height:22px;margin:18px auto;max-width:240px;background:radial-gradient(circle,var(--gold) 3px,transparent 4px) center/22px 22px no-repeat,linear-gradient(var(--gold),var(--gold)) center/100% 1px no-repeat}',
+      '.dn .par{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;font-size:16px;color:var(--soft);margin:10px 0}',
+      '.dn .par b{display:block;color:var(--ink);font-size:20px;font-weight:600}',
+      '.dn .count{display:flex;justify-content:center;gap:10px;margin:22px 0}',
+      '.dn .count div{width:74px;padding:10px 0;border:1px solid var(--gold);border-radius:12px;background:var(--card)}',
+      '.dn .count b{display:block;font-size:30px;line-height:1;color:var(--ink)}',
+      '.dn .count span{font-size:13px;color:var(--soft)}',
+      '.dn h2{font:400 34px/1.1 "Great Vibes",cursive;color:var(--gold);margin:30px 0 12px}',
+      '.dn .ev{background:var(--card);border:1px solid var(--gold);border-radius:18px;padding:20px 16px;margin:0 0 14px;text-align:center}',
+      '.dn .ev h3{font:600 26px/1.15 "Cormorant Garamond",serif;margin:0;color:var(--ink)}',
+      '.dn .ev .ur{font-size:18px;color:var(--gold);margin:0}',
+      '.dn .ev p{margin:4px 0;font-size:17px}',
+      '.dn .ev .when{font-weight:600;color:var(--ink)}',
+      '.dn .ev .where{color:var(--soft)}',
+      '.dn .acts{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:12px}',
+      '.dn .note{font-size:17px;color:var(--soft);font-style:italic;margin:16px 0}',
+      '.dn .rsvp{margin:26px 0 8px;padding:22px 16px;border-radius:18px;border:1px dashed var(--gold)}',
+      '.dn .rsvp p{margin:0 0 12px}',
+      '.dn .foot{margin:34px 0 0;font-size:14px;color:var(--soft);opacity:.85}',
+      '.dn .foot a{color:var(--gold)}',
+      '.dn .wm{position:absolute;inset:0;z-index:5;pointer-events:none;overflow:hidden;opacity:.18}',
+      '.dn .wm div{position:absolute;left:-30%;width:160%;text-align:center;transform:rotate(-28deg);font:700 44px/1 Arial,sans-serif;color:var(--ink);white-space:nowrap}'
+    ].join('\n');
+  }
+
+  function html(cfg, guest) {
+    var ev = (cfg.events || []).filter(function (e) { return e && (e.name || e.date); });
+    var phone = digits(cfg.rsvpPhone);
+    var msg = 'Assalam o Alaikum! ' + (guest ? guest + ' will' : 'We will') + ' attend the wedding of ' + (cfg.bride || '') + ' & ' + (cfg.groom || '') + ', In sha Allah. Number of guests: ';
+    var initials = ((cfg.bride || ' ')[0] + ' & ' + (cfg.groom || ' ')[0]).toUpperCase();
+    var out = [];
+    out.push('<div class="jaali"></div>');
+    if (cfg.preview) {
+      var rows = ''; for (var i = 0; i < 9; i++) rows += '<div style="top:' + (i * 12) + '%">PREVIEW · PREVIEW · PREVIEW · PREVIEW</div>';
+      out.push('<div class="wm" aria-hidden="true">' + rows + '</div>');
+    }
+    out.push('<section class="cover"><div class="arch">');
+    if (cfg.bismillah !== false) out.push('<p class="bism ur">بسم اللہ الرحمن الرحیم</p>');
+    if (guest) out.push('<p class="dear">Dear ' + esc(guest) + ',</p>');
+    out.push('<p class="dear">' + esc(cfg.coverLine || 'You are invited to the wedding of') + '</p>');
+    out.push('<h1 class="names">' + esc(cfg.bride) + '<i>&amp;</i>' + esc(cfg.groom) + '</h1>');
+    if (cfg.brideUr || cfg.groomUr) out.push('<p class="urnames ur">' + esc(cfg.brideUr) + ' و ' + esc(cfg.groomUr) + '</p>');
+    out.push('<div class="seal" aria-hidden="true">' + esc(initials) + '</div>');
+    out.push('<button type="button" data-open>Open invitation</button>');
+    out.push('<p class="tap">' + esc(ev[0] ? niceDate(ev[0].date) : '') + '</p>');
+    out.push('</div></section>');
+
+    out.push('<section class="body"><div class="wrap">');
+    if (cfg.bismillah !== false) out.push('<p class="bism ur">بسم اللہ الرحمن الرحیم</p>');
+    if (guest) out.push('<p class="dear">Dear ' + esc(guest) + ',</p>');
+    out.push('<p class="hosts"><b>' + esc(cfg.hosts) + '</b><br>' + esc(cfg.intro || 'request the pleasure of your company at the wedding of') + '</p>');
+    if (cfg.introUr) out.push('<p class="ur" style="color:var(--soft);font-size:18px;margin:6px 0 0">' + esc(cfg.introUr) + '</p>');
+    out.push('<h1 class="names">' + esc(cfg.bride) + '<i>&amp;</i>' + esc(cfg.groom) + '</h1>');
+    if (cfg.brideParents || cfg.groomParents) {
+      out.push('<div class="par"><div><b>' + esc(cfg.bride) + '</b>' + esc(cfg.brideParents) + '</div><div><b>' + esc(cfg.groom) + '</b>' + esc(cfg.groomParents) + '</div></div>');
+    }
+    out.push('<div class="count" data-count><div><b data-d>0</b><span>days</span></div><div><b data-h>0</b><span>hours</span></div><div><b data-m>0</b><span>minutes</span></div></div>');
+    out.push('<div class="rule"></div><h2>The celebrations</h2>');
+    ev.forEach(function (e) {
+      out.push('<article class="ev"><h3>' + esc(e.name) + '</h3>' + (e.nameUr ? '<p class="ur">' + esc(e.nameUr) + '</p>' : ''));
+      out.push('<p class="when">' + esc(niceDate(e.date)) + (e.time ? ' · ' + esc(niceTime(e.time)) : '') + '</p>');
+      out.push('<p class="where">' + esc(e.venue) + (e.address ? '<br>' + esc(e.address) : '') + '</p>');
+      out.push('<div class="acts"><a class="btn ghost" href="' + esc(mapLink(e)) + '" target="_blank" rel="noopener">Directions</a><a class="btn ghost" href="' + esc(calLink(cfg, e)) + '" target="_blank" rel="noopener">Add to calendar</a></div></article>');
+    });
+    if (cfg.note) out.push('<p class="note">' + esc(cfg.note) + '</p>');
+    if (phone) {
+      out.push('<div class="rsvp"><p>' + esc(cfg.rsvpLine || 'Kindly confirm your attendance') + (cfg.rsvpName ? '<br><b>' + esc(cfg.rsvpName) + '</b>' : '') + '</p>');
+      out.push('<a class="btn" href="https://wa.me/' + phone + '?text=' + encodeURIComponent(msg) + '" target="_blank" rel="noopener">Confirm on WhatsApp</a></div>');
+    }
+    if (cfg.closing) out.push('<p class="note">' + esc(cfg.closing) + '</p>');
+    if (cfg.footText) {
+      var fl = cfg.footLink && /^https:\/\//i.test(cfg.footLink) ? cfg.footLink : '';
+      out.push('<p class="foot">' + (fl ? '<a href="' + esc(fl) + '" target="_blank" rel="noopener">' + esc(cfg.footText) + '</a>' : esc(cfg.footText)) + '</p>');
+    }
+    out.push('</div></section>');
+    return out.join('');
+  }
+
+  function mount(el, cfg, opts) {
+    opts = opts || {};
+    var t = THEMES[cfg.theme] || THEMES.shahi;
+    var guest = opts.guest != null ? opts.guest : '';
+    el.innerHTML = '<style>' + css(t) + '</style><div class="dn' + (opts.inline ? ' inline' : '') + (opts.open ? ' open' : '') + '">' + html(cfg, guest) + '</div>';
+    var root = el.querySelector('.dn');
+    var btn = root.querySelector('[data-open]');
+    if (btn) btn.addEventListener('click', function () { root.classList.add('open'); if (!opts.inline) try { window.scrollTo(0, 0); } catch (e) {} });
+    var evs = (cfg.events || []).filter(function (e) { return e && e.date; }).map(function (e) { return eventUTC(cfg, e); }).sort();
+    var target = evs.filter(function (x) { return x > Date.now(); })[0];
+    var box = root.querySelector('[data-count]');
+    function tick() {
+      if (!target) { box.style.display = 'none'; return; }
+      var s = Math.max(0, Math.floor((target - Date.now()) / 60000));
+      box.querySelector('[data-d]').textContent = Math.floor(s / 1440);
+      box.querySelector('[data-h]').textContent = Math.floor(s % 1440 / 60);
+      box.querySelector('[data-m]').textContent = s % 60;
+    }
+    tick();
+    if (root._t) clearInterval(root._t);
+    root._t = setInterval(tick, 30000);
+    return root;
+  }
+
+  var FONTS = 'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=Great+Vibes&family=Noto+Nastaliq+Urdu:wght@400;600&display=swap';
+
+  /* A full, self-contained invitation page: engine source + this couple's details. */
+  function standalone(cfg, src) {
+    var title = (cfg.bride || '') + ' & ' + (cfg.groom || '') + ' · Wedding invitation';
+    var first = (cfg.events || [])[0];
+    var desc = 'You are invited' + (first ? ' · ' + niceDate(first.date) : '') + '. Tap to open the invitation.';
+    var data = JSON.stringify(cfg).replace(/</g, '\\u003c');
+    return '<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8">' +
+      '<meta name="viewport" content="width=device-width,initial-scale=1">' +
+      '<title>' + esc(title) + '</title>' +
+      '<meta property="og:title" content="' + esc(title) + '"><meta property="og:description" content="' + esc(desc) + '">' +
+      '<meta name="description" content="' + esc(desc) + '"><meta name="robots" content="noindex">' +
+      '<meta name="theme-color" content="' + (THEMES[cfg.theme] || THEMES.shahi).bg + '">' +
+      '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="' + FONTS + '">' +
+      '<style>html,body{margin:0;height:100%;background:' + (THEMES[cfg.theme] || THEMES.shahi).bg + '}</style></head><body><div id="app"></div>' +
+      '<script>' + src.replace(/<\/script/gi, '<\\/script') + '<\/script>' +
+      '<script>(function(){var c=' + data + ';var a=document.getElementById("app");function go(){Dawatnama.mount(a,c,{guest:Dawatnama.guestFromHash(location.hash)})}go();addEventListener("hashchange",go)})()<\/script>' +
+      '</body></html>';
+  }
+
+  return { THEMES: THEMES, mount: mount, standalone: standalone, esc: esc, guestFromHash: guestFromHash, niceDate: niceDate, FONTS: FONTS, digits: digits };
+})();
+</script><script>(function(){var c={"theme":"shahi","bride":"Ayesha","groom":"Hamza","brideUr":"عائشہ","groomUr":"حمزہ","brideParents":"D/o Mr & Mrs Khalid Mehmood","groomParents":"S/o Mr & Mrs Tariq Javed","hosts":"Mr & Mrs Khalid Mehmood","intro":"request the pleasure of your company at the wedding of their daughter","introUr":"آپ کی شرکت ہمارے لیے باعثِ مسرت ہوگی","coverLine":"With joy, you are invited to the wedding of","note":"Dinner will be served after the Barat. Your prayers are the best gift.","closing":"We look forward to celebrating with you.","bismillah":true,"events":[{"name":"Mehndi","nameUr":"مہندی","date":"2027-01-14","time":"19:00","venue":"Rose Garden Marquee","address":"Satellite Town, Rawalpindi","map":""},{"name":"Barat","nameUr":"بارات","date":"2027-01-16","time":"18:30","venue":"Royal Palm Banquet","address":"GT Road, Rawalpindi","map":""},{"name":"Walima","nameUr":"ولیمہ","date":"2027-01-17","time":"13:00","venue":"Royal Palm Banquet","address":"GT Road, Rawalpindi","map":""}],"rsvpPhone":"03000000000","rsvpName":"Khalid Mehmood","preview":false,"footText":"Sample invitation · Made with Dawatnama","footLink":""};var a=document.getElementById("app");function go(){Dawatnama.mount(a,c,{guest:Dawatnama.guestFromHash(location.hash)})}go();addEventListener("hashchange",go)})()</script></body></html>
